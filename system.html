@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ميزانية المطعم</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg: #08080f;
+            --card: rgba(22, 22, 38, 0.75);
+            --card-solid: #161626;
+            --border: rgba(212, 160, 23, 0.12);
+            --accent: #D4A017;
+            --accent-light: #F5C842;
+            --revenue: #22C55E;
+            --revenue-dim: rgba(34,197,94,0.12);
+            --expense: #EF4444;
+            --expense-dim: rgba(239,68,68,0.12);
+            --text: #EAEAF0;
+            --muted: #7A7A9A;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* === الخلفية المتحركة === */
+        .bg-scene { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.12;
+        }
+        .blob-1 { width: 500px; height: 500px; background: var(--accent); top: -150px; right: -100px; animation: drift 22s infinite ease-in-out; }
+        .blob-2 { width: 350px; height: 350px; background: var(--revenue); bottom: -80px; left: -60px; animation: drift 18s infinite ease-in-out reverse; }
+        .blob-3 { width: 280px; height: 280px; background: var(--expense); top: 40%; left: 45%; animation: drift 25s infinite ease-in-out 5s; }
+
+        @keyframes drift {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            25% { transform: translate(40px, -25px) scale(1.08); }
+            50% { transform: translate(-30px, 35px) scale(0.94); }
+            75% { transform: translate(25px, 15px) scale(1.04); }
+        }
+
+        /* === شبكة خلفية خفيفة === */
+        .grid-overlay {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background-image:
+                linear-gradient(rgba(212,160,23,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(212,160,23,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        /* === الكروت === */
+        .glass-card {
+            background: var(--card);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-card:hover {
+            border-color: rgba(212, 160, 23, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(212, 160, 23, 0.08);
+        }
+
+        .clickable { cursor: pointer; }
+        .clickable:active { transform: scale(0.98) !important; }
+
+        /* === أزرار === */
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-light));
+            color: #0a0a0a;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 28px;
+            cursor: pointer;
+            transition: all 0.25s;
+            font-family: 'Cairo', sans-serif;
+            font-size: 15px;
+        }
+        .btn-primary:hover { box-shadow: 0 4px 20px rgba(212,160,23,0.35); transform: translateY(-1px); }
+        .btn-primary:active { transform: scale(0.97); }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--muted);
+            border: 1px solid rgba(122,122,154,0.2);
+            border-radius: 10px;
+            padding: 8px 18px;
+            cursor: pointer;
+            transition: all 0.25s;
+            font-family: 'Cairo', sans-serif;
+            font-size: 14px;
+        }
+        .btn-ghost:hover { color: var(--text); border-color: rgba(212,160,23,0.3); background: rgba(212,160,23,0.06); }
+        .btn-ghost.active { color: var(--accent); border-color: var(--accent); background: rgba(212,160,23,0.08); }
+
+        /* === حقول الإدخال === */
+        .input-field {
+            width: 100%;
+            background: rgba(10,10,20,0.6);
+            border: 1px solid rgba(122,122,154,0.15);
+            border-radius: 10px;
+            padding: 12px 16px;
+            color: var(--text);
+            font-family: 'Cairo', sans-serif;
+            font-size: 15px;
+            transition: border-color 0.25s, box-shadow 0.25s;
+            outline: none;
+        }
+        .input-field:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(212,160,23,0.1);
+        }
+        .input-field::placeholder { color: var(--muted); opacity: 0.6; }
+
+        /* === انتقال الصفحات === */
+        @keyframes pageIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .page-enter { animation: pageIn 0.35s ease-out; }
+
+        /* === إشعار Toast === */
+        .toast {
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            backdrop-filter: blur(12px);
+            animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.2s forwards;
+            pointer-events: none;
+        }
+        .toast-success { background: rgba(34,197,94,0.2); border: 1px solid rgba(34,197,94,0.3); color: #86EFAC; }
+        .toast-error { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.3); color: #FCA5A5; }
+
+        @keyframes toastIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+
+        /* === سجل الجدول === */
+        .record-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto auto;
+            gap: 12px;
+            align-items: center;
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(122,122,154,0.08);
+            transition: background 0.2s;
+        }
+        .record-row:hover { background: rgba(212,160,23,0.03); }
+        .record-row:last-child { border-bottom: none; }
+
+        .delete-btn {
+            width: 34px; height: 34px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 8px;
+            border: none;
+            background: rgba(239,68,68,0.1);
+            color: #F87171;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 13px;
+        }
+        .delete-btn:hover { background: rgba(239,68,68,0.25); transform: scale(1.08); }
+
+        /* === مؤشر لوني === */
+        .color-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        /* === شريط علوي === */
+        .top-bar {
+            position: sticky; top: 0; z-index: 40;
+            background: rgba(8,8,15,0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+        }
+
+        /* === سكرولبار === */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(212,160,23,0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(212,160,23,0.35); }
+
+        /* === تجاوب === */
+        @media (max-width: 640px) {
+            .record-row { grid-template-columns: 1fr auto auto; gap: 8px; padding: 12px; }
+            .record-desc { display: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body class="font-cairo">
+
+    <!-- خلفية متحركة -->
+    <div class="bg-scene">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+    <div class="grid-overlay"></div>
+
+    <!-- المحتوى -->
+    <div id="app" class="relative z-10 min-h-screen"></div>
+
+    <!-- الإشعارات -->
+    <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 items-center"></div>
+
+    <script>
+    /* ========================================
+       إدارة البيانات
+    ======================================== */
+    const STORAGE_KEY = 'rest_fin_v2';
+
+    function getData() {
+        try {
+            const s = localStorage.getItem(STORAGE_KEY);
+            if (s) return JSON.parse(s);
+        } catch(e) {}
+        return {
+            revenues: {
+                restaurant: { cash: [], visa: [] },
+                talapat:    { cash: [], visa: [] },
+                eatYummy:   { cash: [], visa: [] },
+                fast:       { cash: [], visa: [] }
+            },
+            expenses: {
+                purchases:       [],
+                rent:            [],
+                salaries:        [],
+                electricity:     [],
+                water:           [],
+                advertising:     [],
+                taxes:           [],
+                loans:           [],
+                maintenance:     [],
+                supplies:        [],
+                gas:             [],
+                fuel:            [],
+                personalSupplies:[]
+            }
+        };
+    }
+
+    function saveData(d) { localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+    function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+    /* الوصول لقيمة متداخلة */
+    function getNested(obj, path) {
+        let cur = obj;
+        for (const k of path) cur = cur[k];
+        return cur;
+    }
+    function setNested(obj, path, val) {
+        let cur = obj;
+        for (let i = 0; i < path.length - 1; i++) cur = cur[path[i]];
+        cur[path[path.length - 1]] = val;
+    }
+
+    function addRecord(path, record) {
+        const d = getData();
+        const arr = getNested(d, path);
+        arr.unshift(record);
+        saveData(d);
+    }
+
+    function deleteRecord(path, id) {
+        const d = getData();
+        const arr = getNested(d, path);
+        setNested(d, path, arr.filter(r => r.id !== id));
+        saveData(d);
+    }
+
+    function sumArr(arr) { return arr.reduce((s, r) => s + Number(r.amount), 0); }
+
+    /* فلترة حسب التاريخ */
+    function filterByDate(arr, filter) {
+        if (filter === 'all') return arr;
+        const now = new Date();
+        const today = now.toISOString().slice(0, 10);
+        const monthStart = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01';
+        if (filter === 'today') return arr.filter(r => r.date === today);
+        if (filter === 'month') return arr.filter(r => r.date >= monthStart);
+        return arr;
+    }
+
+    /* تنسيق */
+    function fmtMoney(n) { return new Intl.NumberFormat('ar-EG').format(Math.round(n)) + ' ج.م'; }
+    function fmtDate(d) {
+        if (!d) return '';
+        const dt = new Date(d);
+        return dt.toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+    /* إشعار */
+    function toast(msg, type = 'success') {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'toast toast-' + type;
+        el.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'}" style="margin-left:8px"></i>${msg}`;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2600);
+    }
+
+    /* ========================================
+       تعريف الأقسام
+    ======================================== */
+    const REV_SECTIONS = {
+        restaurant: { name: 'المطعم',    icon: 'fa-store',          color: '#D4A017' },
+        talapat:    { name: 'Talapat',   icon: 'fa-mobile-screen',  color: '#3B82F6' },
+        eatYummy:   { name: 'Eat Yummy', icon: 'fa-utensils',       color: '#EC4899' },
+        fast:       { name: 'Fast',      icon: 'fa-bolt',           color: '#A855F7' }
+    };
+
+    const EXP_SECTIONS = {
+        purchases:        { name: 'مشتريات',               icon: 'fa-cart-shopping',          color: '#F59E0B' },
+        rent:             { name: 'إيجار مطعم',            icon: 'fa-building',               color: '#6366F1' },
+        salaries:         { name: 'أجر عمال (مرتبات)',     icon: 'fa-users',                  color: '#10B981' },
+        electricity:      { name: 'كهرباء',                icon: 'fa-bolt',                   color: '#FBBF24' },
+        water:            { name: 'ماء',                   icon: 'fa-droplet',                color: '#06B6D4' },
+        advertising:      { name: 'دعايه وإعلان',          icon: 'fa-bullhorn',               color: '#F43F5E' },
+        taxes:            { name: 'ضرائب ومصاريف حكومية',  icon: 'fa-landmark',               color: '#8B5CF6' },
+        loans:            { name: 'سلف',                   icon: 'fa-hand-holding-dollar',    color: '#EF4444' },
+        maintenance:      { name: 'صيانة',                 icon: 'fa-wrench',                 color: '#F97316' },
+        supplies:         { name: 'مستلزمات تشغيل',        icon: 'fa-boxes-stacked',          color: '#14B8A6' },
+        gas:              { name: 'غاز',                   icon: 'fa-fire-flame-simple',      color: '#EF4444' },
+        fuel:             { name: 'وقود سيارة',            icon: 'fa-gas-pump',               color: '#64748B' },
+        personalSupplies: { name: 'مستلزمات شخصية',        icon: 'fa-bag-shopping',           color: '#C084FC' }
+    };
+
+    /* ========================================
+       نظام التنقل (SPA)
+    ======================================== */
+    let currentFilter = 'month';
+
+    function go(page, params = {}) {
+        const app = document.getElementById('app');
+        switch (page) {
+            case 'home':           renderHome(app); break;
+            case 'revenues':       renderRevenues(app); break;
+            case 'expenses':       renderExpenses(app); break;
+            case 'revDetail':      renderRevDetail(app, params.section); break;
+            case 'expDetail':      renderExpDetail(app, params.section); break;
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ========================================
+       فلتر التاريخ (مشترك)
+    ======================================== */
+    function filterBarHTML() {
+        return `
+        <div class="flex gap-2 flex-wrap">
+            <button class="btn-ghost ${currentFilter === 'today' ? 'active' : ''}" onclick="setFilter('today')">اليوم</button>
+            <button class="btn-ghost ${currentFilter === 'month' ? 'active' : ''}" onclick="setFilter('month')">هذا الشهر</button>
+            <button class="btn-ghost ${currentFilter === 'all' ? 'active' : ''}" onclick="setFilter('all')">كل الوقت</button>
+        </div>`;
+    }
+
+    function setFilter(f) {
+        currentFilter = f;
+        go(currentPage, currentParams);
+    }
+
+    let currentPage = 'home';
+    let currentParams = {};
+
+    /* حفظ الصفحة الحالية */
+    const _go = go;
+    go = function(page, params = {}) {
+        currentPage = page;
+        currentParams = params;
+        _go(page, params);
+    };
+
+    /* ========================================
+       الصفحة الرئيسية
+    ======================================== */
+    function renderHome(app) {
+        const d = getData();
+        let totalRev = 0, totalExp = 0;
+
+        for (const s in d.revenues) {
+            totalRev += sumArr(filterByDate(d.revenues[s].cash, currentFilter))
+                      + sumArr(filterByDate(d.revenues[s].visa, currentFilter));
+        }
+        for (const s in d.expenses) {
+            totalExp += sumArr(filterByDate(d.expenses[s], currentFilter));
+        }
+        const net = totalRev - totalExp;
+
+        /* آخر 5 عمليات */
+        let allOps = [];
+        for (const s in d.revenues) {
+            for (const t of ['cash', 'visa']) {
+                d.revenues[s][t].forEach(r => allOps.push({ ...r, type: 'revenue', section: s, sub: t }));
+            }
+        }
+        for (const s in d.expenses) {
+            d.expenses[s].forEach(r => allOps.push({ ...r, type: 'expense', section: s, sub: null }));
+        }
+        allOps.sort((a, b) => b.createdAt - a.createdAt);
+        allOps = allOps.slice(0, 5);
+
+        app.innerHTML = `
+        <div class="page-enter">
+            <!-- الشريط العلوي -->
+            <div class="top-bar">
+                <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,var(--accent),var(--accent-light))">
+                            <i class="fa-solid fa-utensils text-black text-lg"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-lg font-bold leading-tight" style="color:var(--accent-light)">ميزانية المطعم</h1>
+                            <p class="text-xs" style="color:var(--muted)">إدارة الإيرادات والمصروفات</p>
+                        </div>
+                    </div>
+                    ${filterBarHTML()}
+                </div>
+            </div>
+
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <!-- الإجماليات الثلاثة -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+                    <!-- الإيرادات -->
+                    <div class="glass-card p-5">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--revenue-dim)">
+                                <i class="fa-solid fa-arrow-trend-up text-sm" style="color:var(--revenue)"></i>
+                            </div>
+                            <span class="text-sm font-semibold" style="color:var(--muted)">إجمالي الإيرادات</span>
+                        </div>
+                        <p class="text-2xl font-black" style="color:var(--revenue)">${fmtMoney(totalRev)}</p>
+                    </div>
+                    <!-- المصروفات -->
+                    <div class="glass-card p-5">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:var(--expense-dim)">
+                                <i class="fa-solid fa-arrow-trend-down text-sm" style="color:var(--expense)"></i>
+                            </div>
+                            <span class="text-sm font-semibold" style="color:var(--muted)">إجمالي المصروفات</span>
+                        </div>
+                        <p class="text-2xl font-black" style="color:var(--expense)">${fmtMoney(totalExp)}</p>
+                    </div>
+                    <!-- صافي -->
+                    <div class="glass-card p-5" style="border-color:${net >= 0 ? 'rgba(212,160,23,0.25)' : 'rgba(239,68,68,0.25)'}">
+                        <div class="flex items-center gap-2 mb-3">
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(212,160,23,0.12)">
+                                <i class="fa-solid fa-coins text-sm" style="color:var(--accent)"></i>
+                            </div>
+                            <span class="text-sm font-semibold" style="color:var(--muted)">صافي الربح</span>
+                        </div>
+                        <p class="text-2xl font-black" style="color:${net >= 0 ? 'var(--accent-light)' : 'var(--expense)'}">${fmtMoney(net)}</p>
+                    </div>
+                </div>
+
+                <!-- زرّي الدخول الرئيسيين -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-10">
+                    <div class="glass-card clickable p-6 group" onclick="go('revenues')"
+                         style="border-color:rgba(34,197,94,0.15); background:linear-gradient(135deg, rgba(34,197,94,0.06), rgba(22,22,38,0.75))">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background:var(--revenue-dim)">
+                                <i class="fa-solid fa-wallet text-2xl" style="color:var(--revenue)"></i>
+                            </div>
+                            <i class="fa-solid fa-chevron-left text-lg transition-transform group-hover:-translate-x-1" style="color:var(--muted)"></i>
+                        </div>
+                        <h2 class="text-xl font-bold mb-1">الإيرادات</h2>
+                        <p class="text-sm" style="color:var(--muted)">المطعم، Talapat، Eat Yummy، Fast</p>
+                    </div>
+                    <div class="glass-card clickable p-6 group" onclick="go('expenses')"
+                         style="border-color:rgba(239,68,68,0.15); background:linear-gradient(135deg, rgba(239,68,68,0.06), rgba(22,22,38,0.75))">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background:var(--expense-dim)">
+                                <i class="fa-solid fa-receipt text-2xl" style="color:var(--expense)"></i>
+                            </div>
+                            <i class="fa-solid fa-chevron-left text-lg transition-transform group-hover:-translate-x-1" style="color:var(--muted)"></i>
+                        </div>
+                        <h2 class="text-xl font-bold mb-1">المصروفات</h2>
+                        <p class="text-sm" style="color:var(--muted)">13 قسم للمصروفات اليومية والشهرية</p>
+                    </div>
+                </div>
+
+                <!-- آخر العمليات -->
+                ${allOps.length > 0 ? `
+                <div class="glass-card overflow-hidden">
+                    <div class="px-5 py-4 flex items-center justify-between" style="border-bottom:1px solid var(--border)">
+                        <h3 class="font-bold">آخر العمليات</h3>
+                        <span class="text-xs" style="color:var(--muted)">آخر 5 عمليات</span>
+                    </div>
+                    ${allOps.map(op => {
+                        const isRev = op.type === 'revenue';
+                        const secInfo = isRev ? REV_SECTIONS[op.section] : EXP_SECTIONS[op.section];
+                        const subLabel = isRev ? (op.sub === 'cash' ? 'نقدي' : 'فيزا') : '';
+                        return `
+                        <div class="record-row" style="padding:12px 20px">
+                            <div class="flex items-center gap-3">
+                                <span class="color-dot" style="background:${secInfo.color}"></span>
+                                <div>
+                                    <p class="text-sm font-semibold">${secInfo.name} ${subLabel ? '<span style="color:var(--muted);font-weight:400">(' + subLabel + ')</span>' : ''}</p>
+                                    <p class="record-desc text-xs" style="color:var(--muted)">${op.description || 'بدون وصف'}</p>
+                                </div>
+                            </div>
+                            <span class="text-xs" style="color:var(--muted)">${fmtDate(op.date)}</span>
+                            <span class="font-bold text-sm" style="color:${isRev ? 'var(--revenue)' : 'var(--expense)'}">
+                                ${isRev ? '+' : '-'}${fmtMoney(op.amount)}
+                            </span>
+                            <span></span>
+                        </div>`;
+                    }).join('')}
+                </div>` : ''}
+            </main>
+        </div>`;
+    }
+
+    /* ========================================
+       صفحة الإيرادات
+    ======================================== */
+    function renderRevenues(app) {
+        const d = getData();
+        app.innerHTML = `
+        <div class="page-enter">
+            <div class="top-bar">
+                <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button class="btn-ghost" onclick="go('home')" style="padding:8px 12px">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <h1 class="text-lg font-bold" style="color:var(--revenue)">الإيرادات</h1>
+                    </div>
+                    ${filterBarHTML()}
+                </div>
+            </div>
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    ${Object.entries(REV_SECTIONS).map(([key, sec]) => {
+                        const cashSum = sumArr(filterByDate(d.revenues[key].cash, currentFilter));
+                        const visaSum = sumArr(filterByDate(d.revenues[key].visa, currentFilter));
+                        const total = cashSum + visaSum;
+                        return `
+                        <div class="glass-card clickable p-5 group" onclick="go('revDetail',{section:'${key}'})">
+                            <div class="flex items-center justify-between mb-5">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background:${sec.color}18">
+                                        <i class="fa-solid ${sec.icon} text-xl" style="color:${sec.color}"></i>
+                                    </div>
+                                    <h2 class="text-lg font-bold">${sec.name}</h2>
+                                </div>
+                                <i class="fa-solid fa-chevron-left transition-transform group-hover:-translate-x-1" style="color:var(--muted)"></i>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mb-4">
+                                <div class="rounded-xl p-3" style="background:rgba(34,197,94,0.06)">
+                                    <p class="text-xs mb-1" style="color:var(--muted)">نقدي</p>
+                                    <p class="font-bold" style="color:var(--revenue)">${fmtMoney(cashSum)}</p>
+                                </div>
+                                <div class="rounded-xl p-3" style="background:rgba(59,130,246,0.06)">
+                                    <p class="text-xs mb-1" style="color:var(--muted)">فيزا</p>
+                                    <p class="font-bold" style="color:#60A5FA">${fmtMoney(visaSum)}</p>
+                                </div>
+                            </div>
+                            <div class="pt-3" style="border-top:1px solid var(--border)">
+                                <p class="text-xs" style="color:var(--muted)">الإجمالي</p>
+                                <p class="text-xl font-black" style="color:var(--revenue)">${fmtMoney(total)}</p>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </main>
+        </div>`;
+    }
+
+    /* ========================================
+       تفاصيل إيراد (نقدي + فيزا)
+    ======================================== */
+    function renderRevDetail(app, sectionKey) {
+        const sec = REV_SECTIONS[sectionKey];
+        const d = getData();
+        const cashArr = filterByDate(d.revenues[sectionKey].cash, currentFilter);
+        const visaArr = filterByDate(d.revenues[sectionKey].visa, currentFilter);
+        const cashSum = sumArr(cashArr);
+        const visaSum = sumArr(visaArr);
+
+        app.innerHTML = `
+        <div class="page-enter">
+            <div class="top-bar">
+                <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button class="btn-ghost" onclick="go('revenues')" style="padding:8px 12px">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:${sec.color}18">
+                            <i class="fa-solid ${sec.icon}" style="color:${sec.color}"></i>
+                        </div>
+                        <h1 class="text-lg font-bold">${sec.name}</h1>
+                    </div>
+                    ${filterBarHTML()}
+                </div>
+            </div>
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <!-- ملخص -->
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div class="glass-card p-4" style="border-color:rgba(34,197,94,0.2)">
+                        <p class="text-xs mb-1" style="color:var(--muted)"><i class="fa-solid fa-money-bill-wave ml-1"></i>نقدي</p>
+                        <p class="text-xl font-black" style="color:var(--revenue)">${fmtMoney(cashSum)}</p>
+                    </div>
+                    <div class="glass-card p-4" style="border-color:rgba(59,130,246,0.2)">
+                        <p class="text-xs mb-1" style="color:var(--muted)"><i class="fa-solid fa-credit-card ml-1"></i>فيزا</p>
+                        <p class="text-xl font-black" style="color:#60A5FA">${fmtMoney(visaSum)}</p>
+                    </div>
+                </div>
+
+                <!-- نموذج إضافة نقدي -->
+                <div class="glass-card p-5 mb-4">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <span class="color-dot" style="background:var(--revenue)"></span>
+                        إضافة إيراد نقدي
+                    </h3>
+                    <form onsubmit="handleAddRev(event,'${sectionKey}','cash')" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="number" step="0.01" min="0" placeholder="المبلغ" class="input-field" id="rev-cash-amount" required>
+                        <input type="text" placeholder="الوصف (اختياري)" class="input-field" id="rev-cash-desc">
+                        <input type="date" class="input-field" id="rev-cash-date" value="${todayStr()}" required>
+                        <button type="submit" class="btn-primary"><i class="fa-solid fa-plus ml-1"></i>أضف</button>
+                    </form>
+                </div>
+
+                <!-- نموذج إضافة فيزا -->
+                <div class="glass-card p-5 mb-8">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <span class="color-dot" style="background:#3B82F6"></span>
+                        إضافة إيراد فيزا
+                    </h3>
+                    <form onsubmit="handleAddRev(event,'${sectionKey}','visa')" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="number" step="0.01" min="0" placeholder="المبلغ" class="input-field" id="rev-visa-amount" required>
+                        <input type="text" placeholder="الوصف (اختياري)" class="input-field" id="rev-visa-desc">
+                        <input type="date" class="input-field" id="rev-visa-date" value="${todayStr()}" required>
+                        <button type="submit" class="btn-primary" style="background:linear-gradient(135deg,#3B82F6,#60A5FA)"><i class="fa-solid fa-plus ml-1"></i>أضف</button>
+                    </form>
+                </div>
+
+                <!-- سجل النقدي -->
+                <div class="glass-card overflow-hidden mb-6">
+                    <div class="px-5 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--border)">
+                        <h3 class="font-bold text-sm">سجل النقدي <span style="color:var(--muted);font-weight:400">(${cashArr.length})</span></h3>
+                    </div>
+                    ${cashArr.length === 0 ? '<p class="text-center py-8 text-sm" style="color:var(--muted)">لا توجد بيانات</p>' :
+                    cashArr.map(r => recordRow(r, ['revenues', sectionKey, 'cash'], true)).join('')}
+                </div>
+
+                <!-- سجل الفيزا -->
+                <div class="glass-card overflow-hidden">
+                    <div class="px-5 py-3 flex items-center justify-between" style="border-bottom:1px solid var(--border)">
+                        <h3 class="font-bold text-sm">سجل الفيزا <span style="color:var(--muted);font-weight:400">(${visaArr.length})</span></h3>
+                    </div>
+                    ${visaArr.length === 0 ? '<p class="text-center py-8 text-sm" style="color:var(--muted)">لا توجد بيانات</p>' :
+                    visaArr.map(r => recordRow(r, ['revenues', sectionKey, 'visa'], true)).join('')}
+                </div>
+            </main>
+        </div>`;
+    }
+
+    /* ========================================
+       صفحة المصروفات
+    ======================================== */
+    function renderExpenses(app) {
+        const d = getData();
+        let totalExp = 0;
+        const sections = Object.entries(EXP_SECTIONS).map(([key, sec]) => {
+            const sum = sumArr(filterByDate(d.expenses[key], currentFilter));
+            totalExp += sum;
+            return { key, sec, sum };
+        });
+
+        app.innerHTML = `
+        <div class="page-enter">
+            <div class="top-bar">
+                <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button class="btn-ghost" onclick="go('home')" style="padding:8px 12px">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <h1 class="text-lg font-bold" style="color:var(--expense)">المصروفات</h1>
+                    </div>
+                    ${filterBarHTML()}
+                </div>
+            </div>
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <!-- إجمالي المصروفات -->
+                <div class="glass-card p-5 mb-6" style="border-color:rgba(239,68,68,0.2)">
+                    <p class="text-sm mb-1" style="color:var(--muted)">إجمالي المصروفات</p>
+                    <p class="text-3xl font-black" style="color:var(--expense)">${fmtMoney(totalExp)}</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${sections.map(({ key, sec, sum }) => `
+                    <div class="glass-card clickable p-4 group" onclick="go('expDetail',{section:'${key}'})">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:${sec.color}15">
+                                    <i class="fa-solid ${sec.icon} text-sm" style="color:${sec.color}"></i>
+                                </div>
+                                <h3 class="font-bold text-sm">${sec.name}</h3>
+                            </div>
+                            <i class="fa-solid fa-chevron-left text-xs transition-transform group-hover:-translate-x-1" style="color:var(--muted)"></i>
+                        </div>
+                        <p class="font-bold text-lg" style="color:var(--expense)">${fmtMoney(sum)}</p>
+                    </div>`).join('')}
+                </div>
+            </main>
+        </div>`;
+    }
+
+    /* ========================================
+       تفاصيل مصروف
+    ======================================== */
+    function renderExpDetail(app, sectionKey) {
+        const sec = EXP_SECTIONS[sectionKey];
+        const d = getData();
+        const arr = filterByDate(d.expenses[sectionKey], currentFilter);
+        const sum = sumArr(arr);
+
+        app.innerHTML = `
+        <div class="page-enter">
+            <div class="top-bar">
+                <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button class="btn-ghost" onclick="go('expenses')" style="padding:8px 12px">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:${sec.color}18">
+                            <i class="fa-solid ${sec.icon}" style="color:${sec.color}"></i>
+                        </div>
+                        <h1 class="text-lg font-bold">${sec.name}</h1>
+                    </div>
+                    ${filterBarHTML()}
+                </div>
+            </div>
+            <main class="max-w-5xl mx-auto px-4 py-8">
+                <!-- الإجمالي -->
+                <div class="glass-card p-5 mb-6" style="border-color:${sec.color}30">
+                    <p class="text-sm mb-1" style="color:var(--muted)">الإجمالي</p>
+                    <p class="text-3xl font-black" style="color:var(--expense)">${fmtMoney(sum)}</p>
+                </div>
+
+                <!-- نموذج الإضافة -->
+                <div class="glass-card p-5 mb-8">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <span class="color-dot" style="background:${sec.color}"></span>
+                        إضافة مصروف
+                    </h3>
+                    <form onsubmit="handleAddExp(event,'${sectionKey}')" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <input type="number" step="0.01" min="0" placeholder="المبلغ" class="input-field" id="exp-amount" required>
+                        <input type="text" placeholder="الوصف (اختياري)" class="input-field" id="exp-desc">
+                        <input type="date" class="input-field" id="exp-date" value="${todayStr()}" required>
+                        <button type="submit" class="btn-primary" style="background:linear-gradient(135deg,var(--expense),#F87171)"><i class="fa-solid fa-plus ml-1"></i>أضف</button>
+                    </form>
+                </div>
+
+                <!-- السجل -->
+                <div class="glass-card overflow-hidden">
+                    <div class="px-5 py-3" style="border-bottom:1px solid var(--border)">
+                        <h3 class="font-bold text-sm">السجل <span style="color:var(--muted);font-weight:400">(${arr.length})</span></h3>
+                    </div>
+                    ${arr.length === 0 ? '<p class="text-center py-8 text-sm" style="color:var(--muted)">لا توجد بيانات</p>' :
+                    arr.map(r => recordRow(r, ['expenses', sectionKey], false)).join('')}
+                </div>
+            </main>
+        </div>`;
+    }
+
+    /* ========================================
+       سطر سجل (مشترك)
+    ======================================== */
+    function recordRow(r, path, isRevenue) {
+        return `
+        <div class="record-row">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="font-bold text-sm" style="color:${isRevenue ? 'var(--revenue)' : 'var(--expense)'}">
+                    ${isRevenue ? '+' : '-'}${fmtMoney(r.amount)}
+                </span>
+                <span class="record-desc text-sm truncate" style="color:var(--muted)">${r.description || '—'}</span>
+            </div>
+            <span class="text-xs whitespace-nowrap" style="color:var(--muted)">${fmtDate(r.date)}</span>
+            <span></span>
+            <button class="delete-btn" onclick="handleDelete('${path.join('/')}','${r.id}')" title="حذف" aria-label="حذف السجل">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </div>`;
+    }
+
+    /* ========================================
+       معالجات الأحداث
+    ======================================== */
+    function handleAddRev(e, section, type) {
+        e.preventDefault();
+        const amountEl = document.getElementById('rev-' + type + '-amount');
+        const descEl = document.getElementById('rev-' + type + '-desc');
+        const dateEl = document.getElementById('rev-' + type + '-date');
+        const amount = parseFloat(amountEl.value);
+        if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', 'error'); return; }
+
+        addRecord(['revenues', section, type], {
+            id: genId(),
+            amount: amount,
+            description: descEl.value.trim(),
+            date: dateEl.value,
+            createdAt: Date.now()
+        });
+        toast('تم إضافة الإيراد بنجاح');
+        go('revDetail', { section });
+    }
+
+    function handleAddExp(e, section) {
+        e.preventDefault();
+        const amountEl = document.getElementById('exp-amount');
+        const descEl = document.getElementById('exp-desc');
+        const dateEl = document.getElementById('exp-date');
+        const amount = parseFloat(amountEl.value);
+        if (!amount || amount <= 0) { toast('اكتب مبلغ صحيح', 'error'); return; }
+
+        addRecord(['expenses', section], {
+            id: genId(),
+            amount: amount,
+            description: descEl.value.trim(),
+            date: dateEl.value,
+            createdAt: Date.now()
+        });
+        toast('تم إضافة المصروف بنجاح');
+        go('expDetail', { section });
+    }
+
+    function handleDelete(pathStr, id) {
+        const path = pathStr.split('/');
+        deleteRecord(path, id);
+        toast('تم الحذف');
+        /* إعادة عرض الصفحة الحالية */
+        go(currentPage, currentParams);
+    }
+
+    /* ========================================
+       التشغيل
+    ======================================== */
+    go('home');
+    </script>
+</body>
+</html>
